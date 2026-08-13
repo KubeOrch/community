@@ -57,12 +57,14 @@ No audited third-party integration currently reaches Level 4.
 | GCR/Artifact Registry | 1-2 | Service-account JSON shape validation and Docker credential generation | No Google OAuth/token exchange or authenticated registry operation in connection test |
 | Azure ACR | 1-2 | Configuration and endpoint reachability | Client credentials are not used in the connection test; `401` can be reported as success |
 | Custom registry | 1-2 | Basic-auth request and Docker credential generation | `401` can be reported as success; no TLS/CA policy or authenticated repository check |
-| Slack/Discord/Teams | 2-3 | Webhook formatting, test send, alert dispatch | Credentials stored and returned in plaintext; no delivery log, retry policy, encryption, or E2E tests |
-| Telegram/PagerDuty | 2-3 | Provider-specific API payloads, test send, alert dispatch | Same credential and delivery reliability gaps |
-| Generic webhook | 2-3 | Custom headers and alert payload dispatch | Plaintext secrets, SSRF/egress risk, no signing, retry/backoff, or delivery history |
+| Slack/Discord/Teams | 2 | Webhook formatting, test send, alert dispatch | Credentials stored and returned in plaintext; no application/canvas context, delivery log, retry policy, encryption, or E2E tests |
+| Telegram/PagerDuty | 2 | Provider-specific API payloads, test send, alert dispatch | Same context, credential, and delivery reliability gaps |
+| Generic webhook | 2 | Custom headers and alert payload dispatch | No application/canvas context; plaintext secrets, SSRF/egress risk, no signing, retry/backoff, or delivery history |
 | Git repository import | 2, narrow | Clone public GitHub/GitLab/generic URLs; parse Compose; build source with Nixpacks | Not a GitHub/GitLab App; no repository picker, webhook, commit status, PR, or GitOps flow |
+| GitHub Actions/GitLab CI | 0 | KubeOrch's own repositories use CI, but the product exposes no customer pipeline adapter | No App/OIDC exchange, reusable action/component, signed webhook, run status, artifact handoff, deployment status, or release correlation |
+| Jenkins/generic CI | 0 | No product integration | No scoped API contract, webhook signature/replay protection, status callback, artifact attestation, or canvas/release correlation |
 | OAuth/OIDC login | 2 | Configured login providers and callback/exchange flow | Not workspace enterprise identity; no SAML, SCIM, groups, or provider management UI |
-| Argo CD | 1 | Static Application CRD form can be enabled and applied | No discovery, install check, API connection, Application health/sync mapping, Git revision, actions, or canvas linking |
+| Argo CD | 1 | Static Application CRD form can be enabled | Generic execution assumes `<group>/v1`, which is incompatible with `argoproj.io/v1alpha1` Applications; no discovery, API connection, health/sync mapping, actions, or canvas linking |
 | Flux | 1 | Static GitRepository/Kustomization forms | No discovery, source/controller health, reconciliation mapping, or canvas linking |
 | Prometheus | 1 | KubeOrch scrape endpoint; Prometheus Operator CRD forms | No Prometheus connection, auth, query API, series mapping, dashboards, alerts import, or canvas metrics |
 | Grafana | 1 | Grafana Operator CRD forms | No Grafana API, data sources, dashboard linking/import, annotations, or canvas context |
@@ -259,6 +261,11 @@ Create one `IntegrationConnection` contract with:
   result.
 - Canvas mapping rules, supported actions, deep links, and audit policy.
 - Adapter version and migration/deprecation state.
+- For inbound webhooks: provider signature validation, replay protection,
+  idempotency key, delivery history, and bounded payload/timeout policy.
+- For outbound callbacks: SSRF-safe URL validation, DNS/IP revalidation, egress
+  allow/deny policy, bounded timeouts, retry/backoff, idempotency, optional
+  signing, and delivery history.
 
 Adapters run through the outbound agent when the endpoint is private or
 in-cluster. Cloud may query public SaaS APIs directly when policy permits it.
@@ -301,6 +308,15 @@ embed provider credentials or call private endpoints from the browser.
   ownership metadata, and recurring security reports:
   <https://artifacthub.io/docs/topics/repositories/helm-charts/> and
   <https://artifacthub.io/docs/topics/security_report/>.
+- GitHub reusable workflows can use OIDC identity claims instead of shared
+  long-lived deployment credentials:
+  <https://docs.github.com/en/actions/how-tos/secure-your-work/security-harden-deployments/oidc-with-reusable-workflows>.
+- BuildKit supports remote builders, rootless execution, worker resource and
+  garbage-collection limits, and image attestations:
+  <https://docs.docker.com/build/builders/>,
+  <https://docs.docker.com/engine/security/rootless/>,
+  <https://docs.docker.com/build/buildkit/configure/>, and
+  <https://docs.docker.com/build/metadata/attestations/>.
 
 ## Conclusion
 

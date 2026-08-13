@@ -96,6 +96,64 @@ for different containers or stream options.
 No full browser-to-cluster test, Kubernetes compatibility matrix, upgrade test,
 or published-image smoke test was found.
 
+### CI, delivery, and build execution
+
+KubeOrch's repository CI and its customer-facing delivery product are separate
+surfaces today:
+
+- Core runs lint, race-enabled tests, coverage, and build checks on pull requests
+  and `main`; UI runs lint, typecheck, tests, and build on pull requests; CLI
+  runs lint plus Linux/Windows tests and builds. Docs builds on pull requests.
+- Tag-triggered Core and UI release workflows build AMD64 images and publish
+  them independently of the pull-request CI jobs. They disable provenance. CLI
+  security and integration-test steps are non-blocking, many Actions use mutable
+  version tags, and the audited Core, UI, and CLI `main` branches have no GitHub
+  branch protection.
+- Landing has no repository workflow. There is no cross-repository release
+  manifest, compatibility gate, upgrade test, signed provenance chain, or
+  atomic promotion of matching Core, UI, and CLI versions.
+- The product has no GitHub/GitLab App, reusable Action/CI component, signed
+  webhook receiver, pipeline/run model, commit/deployment status, artifact
+  attestation handoff, or delivery correlation. Argo CD and Flux remain static
+  catalog forms rather than delivery integrations.
+
+The built-in source-to-image feature is not a production queue. Each API request
+creates a MongoDB record labelled `pending` and immediately launches an
+unbounded goroutine in the Core process. Work executes `git`, Nixpacks, and
+`docker build/login/push` against the Core host and its shared Docker daemon.
+There is no durable claim/lease, worker capacity, fair scheduling, retry policy,
+heartbeat, restart recovery, deduplication, cross-replica coordination, retained
+log store, queue metrics, or build-specific automated test.
+
+The current path also has release-blocking security and integrity issues:
+
+- Repository Dockerfiles execute with access to the Core host's builder. Builds
+  are not isolated by workspace, filesystem, network, CPU, memory, disk, or
+  runtime identity.
+- `buildContext` and `dockerfile` paths are joined without proving their resolved
+  paths remain inside the checkout.
+- Build arguments are persisted and returned as ordinary fields, so they cannot
+  be treated as secret inputs.
+- Registry lookup is global by ID, the GitHub clone path can reuse the first
+  globally configured GHCR token, and the linked workflow ID is not validated
+  for ownership when the build is submitted.
+- A successful build directly rewrites Deployment images in the linked workflow
+  rather than creating a normal application revision and Plan.
+- Cancellation is held in an in-memory map. A different Core replica can mark a
+  build cancelled without stopping the process, and a restart leaves active
+  records with no recovery owner. The cancelled process can subsequently enter
+  the normal failure handler and overwrite the terminal state as failed.
+- The resolved commit SHA is printed to the transient SSE stream but is not
+  persisted into the build record, so the resulting image lacks a durable source
+  identity link.
+
+KubeOrch should therefore be integration-first: customer CI builds and tests,
+then reports a commit, immutable image digest, provenance, SBOM, and scan result
+to the Platform API. KubeOrch creates a governed application revision/Plan and
+delivers through GitOps or approved direct apply. An optional managed build
+service may remain for zero-configuration onboarding, but it must be an isolated
+worker service behind a durable queue, not part of the Core API process.
+
 ## Product Truth Gaps
 
 The landing site currently claims or illustrates capabilities that are absent,
@@ -206,6 +264,10 @@ visual details.
 5. The plugin catalog is described as application templates, CRD plugins, and
    one-click stacks in different places. These need separate domain models and
    user language.
+6. The product labels an in-process goroutine launcher as a build queue and then
+   mutates workflow state on completion. Build execution must either remain in
+   customer CI or move to isolated workers whose result enters the same
+   revision, Plan, approval, and audit path as every other change.
 
 ## External Landscape Signals
 
@@ -223,6 +285,18 @@ visual details.
   engine:
   <https://opencost.io/docs/integrations/api/>
   <https://opencost.io/docs/integrations/mcp/>
+- GitHub reusable workflows can use OIDC claims to standardize deployment
+  integrations without distributing long-lived cloud credentials. KubeOrch
+  should use the same short-lived trust pattern for CI artifact registration:
+  <https://docs.github.com/en/actions/how-tos/secure-your-work/security-harden-deployments/oidc-with-reusable-workflows>
+- BuildKit supports remote/Kubernetes builders, rootless workers, bounded
+  parallelism and disk garbage-collection limits, plus SBOM/provenance
+  attestations. These are minimum building blocks for an optional managed build
+  service, not a reason to execute Dockerfiles inside Core:
+  <https://docs.docker.com/build/builders/>
+  <https://docs.docker.com/engine/security/rootless/>
+  <https://docs.docker.com/build/buildkit/configure/>
+  <https://docs.docker.com/build/metadata/attestations/>
 - Kubernetes UI competitors are becoming application-centric and context-aware.
   Headlamp places AI and MCP tools next to the current workload and gates write
   operations; Monokle keeps visual/form editing tied to generated YAML and Git:

@@ -138,6 +138,9 @@ Every integration must implement the same operational contract:
 6. Surface useful actions and deep links in the canvas/application workspace.
 7. Redact and encrypt credentials, rotate/revoke them, and write audit events.
 8. Pass a disposable end-to-end compatibility test.
+9. Secure inbound and outbound webhooks with signature validation, replay and
+   SSRF protection, egress policy, bounded timeouts, retry/backoff,
+   idempotency, and delivery history where the adapter uses webhooks.
 
 The current CRD plugin catalog does not meet this definition and must be renamed
 to **Extensions** until individual adapters pass the contract.
@@ -152,8 +155,11 @@ read-only AI assistant under an auditable workspace identity.
 
 ### Enterprise and hosted foundation
 
-- Add `Workspace`, `Membership`, `Environment`, `Application`, `Release`,
-  `Plan`, `Approval`, `AuditEvent`, and `IntegrationConnection` API contracts.
+- Add Beta `Workspace`, `Membership`, `Environment`, `Application`, `Release`,
+  `Artifact`, `Plan`, `Approval`, `AuditEvent`, and `IntegrationConnection`
+  contracts under `/v1/api/`, with compatibility tests before UI, CLI, MCP, or
+  Cloud consumers depend on them. Artifact registration accepts immutable image
+  digests and evidence references; it does not trigger an implicit deployment.
 - Enforce workspace ownership in repositories, caches, SSE streams, background
   jobs, and integration lookups; add negative authorization tests.
 - Add owner/admin/operator/viewer roles plus environment and namespace scopes.
@@ -161,6 +167,9 @@ read-only AI assistant under an auditable workspace identity.
   rotation, and revocation.
 - Produce an immutable audit event for login, token, integration, cluster,
   plan, approval, apply, exec, secret-reference, AI, and admin actions.
+- Replace terminal WebSocket query-string JWTs with short-lived,
+  audience-bound, single-use session tickets with expiry and replay protection;
+  keep Cloud terminal/exec disabled until this gate passes.
 - Package the outbound agent as a signed multi-architecture Helm chart with an
   RBAC preview before install, mTLS registration, heartbeat, and revocation.
 - Stand up one Cloud preview environment with backups, restore test, error
@@ -194,19 +203,32 @@ read-only AI assistant under an auditable workspace identity.
 - Publish and smoke-test `linux/amd64` and `linux/arm64` images, including the
   `cli#47` path.
 - Remove or label unsupported landing claims and CLI examples.
-- Remediate critical/high production dependency findings or document a
-  time-bounded, evidence-backed exception.
+- Follow `RELEASE_PROCESS.md`: review dependency updates and security scans and
+  close critical/high-priority release blockers. Any exceptional security risk
+  acceptance must record approver, owner, expiry, compensating controls, and
+  supporting evidence.
 - Encrypt notification credentials and stop returning secrets from list/get
   APIs.
+- Disable the current in-process source builder in Cloud. Constrain build and
+  Dockerfile paths to the checkout, forbid secrets in build arguments, validate
+  workflow/registry ownership, and route completed artifacts through a normal
+  application revision and Plan.
+- Protect `main` with required CI/DCO checks. Make release jobs consume evidence
+  from the tested commit, add Landing CI, pin third-party Actions by digest, and
+  publish multi-architecture SBOM/provenance-bearing artifacts.
 
 ### Month 1 exit gate
 
 - Three named design partners have isolated workspaces and complete onboarding.
 - An agent disconnect/reconnect and token revocation are demonstrated safely.
 - Workspace escape, secret exposure, and unauthorized mutation tests pass.
+- No terminal WebSocket URL contains a bearer JWT; ticket expiry and replay
+  tests pass, or terminal/exec remains unavailable in Cloud.
 - OpenCost data is traceable to its source query.
 - AI can explain a real failed workload but cannot mutate it.
 - Fresh install and first cluster connection pass on AMD64 and ARM64.
+- A manually registered immutable image digest is traceable through Artifact,
+  application revision, Plan, and audit records without using the source builder.
 
 ## Month 2: Living Canvas And Real Integrations
 
@@ -219,12 +241,18 @@ state, routing, delivery, metrics, and cost visible on the graph.
 
 - Build a relationship engine using labels/selectors, owner references,
   references in specs, and optional observed traffic.
-- Collapse ReplicaSets, Pods, EndpointSlices, and PersistentVolumes under their
-  owning application nodes while making them inspectable.
+- Collapse ReplicaSets and Pods under actual controller/delivery ownership.
+  Keep EndpointSlices and PersistentVolumes inspectable as resolved children
+  without implying application ownership.
 - Auto-link these declared/resolved relationships:
-  - Gateway/HTTPRoute/Ingress -> Service -> EndpointSlice -> Pod -> workload.
+  - Gateway/HTTPRoute/Ingress -> Service -> EndpointSlice -> endpoint target.
+    Resolve each slice using `addressType`, addresses, conditions, and optional
+    `targetRef`; Pod -> workload is one variant alongside VM/external/unresolved
+    endpoints.
   - ConfigMap/Secret/ExternalSecret -> consuming workload and key reference.
-  - Workload -> PVC -> PV -> StorageClass and snapshots.
+  - Workload -> PVC -> PV -> StorageClass and snapshots, using PVC
+    `spec.volumeName`, PV `spec.claimRef`, and reclaim policy rather than
+    `ownerReferences`.
   - HPA/KEDA/PDB/NetworkPolicy -> selected workload.
   - ServiceAccount -> RoleBinding/Role and affected workload.
   - Argo CD/Flux object -> Git revision -> managed resources.
@@ -253,17 +281,26 @@ state, routing, delivery, metrics, and cost visible on the graph.
 - **Flux:** observe GitRepository, Kustomization, and HelmRelease source,
   revision, readiness, and reconciliation.
 - **OpenCost:** move the Month 1 preview onto the common integration contract.
+- **GitHub Actions preview:** publish a versioned Action that exchanges GitHub
+  OIDC for a short-lived scoped credential, registers the tested commit and
+  immutable image digest/evidence, and receives Plan/release status. It does not
+  bypass approval or deploy directly.
 - Replace the false global health label with actual dependency and integration
   health.
 
 ### Month 2 exit gate
 
-- Importing a live namespace reconstructs at least 90% of supported
-  relationships in the test fixtures without manual linking.
+- Against a versioned fixture corpus and documented supported-relationship
+  denominator, live import reports precision and recall separately and reaches
+  at least 90% recall and 98% precision without manual linking. At least 95% of
+  watch-observed relationship changes appear on the canvas within 10 seconds;
+  polled external integrations publish their separate freshness SLO.
 - A broken Service selector and route backend are visible on the canvas within
   the freshness SLO.
 - Argo CD and Prometheus pass automated install/connect/discover/query/map
   tests, not mocked UI tests.
+- A disposable GitHub Actions fixture registers a digest-bound artifact and
+  receives correlated KubeOrch status without a long-lived platform token.
 - Every displayed status includes source and observation time.
 
 ## Month 3: Production Application Authoring
@@ -334,6 +371,14 @@ Grafana-style library of reusable application infrastructure graphs.
 
 - Add GitHub App and GitLab OAuth/App connections separate from login OAuth and
   container-registry credentials.
+- Graduate the GitHub Action preview and publish a reusable workflow, GitLab CI
+  component, and generic CI contract. Customer CI submits commit identity, test
+  result, immutable image digest, SBOM/provenance/scan references, and environment
+  to `/v1/api/`; KubeOrch returns Plan/release/deployment status.
+- Authenticate CI with short-lived OIDC exchange where supported and scoped,
+  rotatable tokens otherwise. Verify repository/ref claims, webhook signatures,
+  replay protection, and artifact identity; never accept a mutable tag as the
+  deployable result.
 - Export deterministic YAML/Kustomize layouts and open a pull request with the
   plan, policy, cost estimate, and generated artifacts.
 - Observe the Argo CD/Flux reconciliation back to the initiating release.
@@ -341,6 +386,24 @@ Grafana-style library of reusable application infrastructure graphs.
   use GitOps.
 - Expose the same application/plan/apply/status/diff/log operations through the
   CLI with table, JSON, and YAML output.
+
+KubeOrch does not become a general-purpose CI engine. GitHub Actions, GitLab CI,
+Jenkins, Tekton, and other customer systems remain responsible for source
+checkout, tests, builds, and scans. KubeOrch correlates their evidence with the
+canvas and governs delivery. The built-in source builder is an optional managed
+onboarding service only after the following minimum architecture exists:
+
+- API persists an immutable job; separate workers atomically claim a lease,
+  heartbeat, renew, recover abandoned work, and finish idempotently.
+- Workspace quotas, bounded concurrency, fair scheduling, cancellation,
+  retry/backoff, dead-letter handling, deduplication, and queue/run SLO metrics.
+- Ephemeral rootless BuildKit workers with per-build filesystem, network,
+  compute, disk, credential, and cache isolation; no Docker socket in Core.
+- Commit-SHA-pinned input, checkout-confined paths, secret references rather
+  than build arguments, controlled egress, log redaction/retention, SBOM,
+  provenance, signing, scanning, and immutable digest output.
+- Build completion creates an artifact event and proposed application revision;
+  it never mutates a workflow or deploys outside the normal Plan path.
 
 ### Public Blueprint Library alpha
 
@@ -378,6 +441,12 @@ Alpha scope:
 
 - A client imports a blueprint by ID, reviews it offline, maps secrets and
   storage, opens a PR, and watches Argo CD/Flux reach healthy state.
+- A GitHub Actions and GitLab CI fixture each hand an attested image digest to
+  KubeOrch and receive correlated Plan, release, and GitOps rollout status.
+- If managed builds are enabled, restart, duplicate delivery, lease expiry,
+  cancellation, quota, path traversal, malicious Dockerfile, secret-redaction,
+  and cross-workspace isolation tests pass. Otherwise the feature remains off in
+  Cloud and clearly experimental in Community.
 - Every official blueprint passes Kind compatibility, policy, manifest,
   round-trip, and secret-leak tests.
 - A blueprint cannot silently add permissions or change an immutable version.
@@ -397,10 +466,16 @@ blueprints, and enterprise controls support production pilots.
   policy, required approval, and rollback; AI never owns a separate apply path.
 - Add scoped MCP tools for import, plan, validate, approval request, approved
   apply, rollout, logs, diagnostics, and cost.
+- Before MCP exposes approved apply, implement protected-resource metadata and
+  authorization-server discovery, OAuth resource indicators, audience
+  validation, least-privilege scopes, secure token storage/rotation, and
+  confused-deputy tests.
 - Red-team prompt injection from logs/manifests, cross-workspace retrieval,
   token leakage, confused-deputy actions, and destructive tool requests.
 - Add Loki or an OpenTelemetry-compatible log adapter for cross-pod search and
-  retention while retaining direct Pod streaming as the fallback.
+  retention. Direct Pod streaming remains a fallback only after active stream
+  identity includes resource, container, and request options, with tests proving
+  differently dimensioned subscribers stay isolated.
 
 ### Community blueprint publishing
 
@@ -460,10 +535,17 @@ evidence for what it claims.
 - The north-star import/design/plan/deliver/observe/recover flow succeeds on the
   supported matrix.
 - At least 90% of supported application relationships auto-link in fixtures;
-  unresolved edges explain why.
+  the versioned corpus also maintains at least 98% precision and the documented
+  freshness SLO; unresolved edges explain why.
 - Argo CD, Flux, Prometheus, OpenCost, GitHub/GitLab, notifications, registries,
   and the agent have automated contract and end-to-end tests.
-- No critical/high production vulnerability lacks a current approved exception.
+- CI artifact handoff is digest-bound and traceable from provider run through
+  Plan, Git commit/apply operation, reconciliation, and canvas state.
+- Approved MCP apply passes protected-resource discovery, resource-indicator,
+  audience, scope, token-handling, and confused-deputy tests.
+- Release gates follow `RELEASE_PROCESS.md`. Any accepted critical/high security
+  exception is current, explicitly approved, time-bounded, owned, supported by
+  evidence, and guarded by documented compensating controls.
 - Every status and marketing claim links to an observable product path and a
   release test.
 
