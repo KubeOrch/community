@@ -216,6 +216,10 @@ read-only AI assistant under an auditable workspace identity.
 - Protect `main` with required CI/DCO checks. Make release jobs consume evidence
   from the tested commit, add Landing CI, pin third-party Actions by digest, and
   publish multi-architecture SBOM/provenance-bearing artifacts.
+- Publish a signed, versioned compatibility manifest for Core, UI, CLI, agent,
+  and charts. Require cross-repository contract, upgrade, install, and smoke
+  tests, then promote or roll back the manifest and matching artifacts as one
+  coherent release set.
 
 ### Month 1 exit gate
 
@@ -229,6 +233,8 @@ read-only AI assistant under an auditable workspace identity.
 - Fresh install and first cluster connection pass on AMD64 and ARM64.
 - A manually registered immutable image digest is traceable through Artifact,
   application revision, Plan, and audit records without using the source builder.
+- The Cloud preview is deployed from one compatibility manifest, and a failed
+  cross-repository smoke test prevents promotion and exercises set rollback.
 
 ## Month 2: Living Canvas And Real Integrations
 
@@ -284,7 +290,10 @@ state, routing, delivery, metrics, and cost visible on the graph.
 - **GitHub Actions preview:** publish a versioned Action that exchanges GitHub
   OIDC for a short-lived scoped credential, registers the tested commit and
   immutable image digest/evidence, and receives Plan/release status. It does not
-  bypass approval or deploy directly.
+  bypass approval or deploy directly. Before exchange, validate the configured
+  issuer and audience, subject, repository ID/name, ref, workflow identity and
+  `job_workflow_ref`, environment, and `iat`/`nbf`/`exp` time bounds against the
+  workspace trust policy.
 - Replace the false global health label with actual dependency and integration
   health.
 
@@ -376,9 +385,11 @@ Grafana-style library of reusable application infrastructure graphs.
   result, immutable image digest, SBOM/provenance/scan references, and environment
   to `/v1/api/`; KubeOrch returns Plan/release/deployment status.
 - Authenticate CI with short-lived OIDC exchange where supported and scoped,
-  rotatable tokens otherwise. Verify repository/ref claims, webhook signatures,
-  replay protection, and artifact identity; never accept a mutable tag as the
-  deployable result.
+  rotatable tokens otherwise. Each provider adapter defines trusted issuer,
+  audience, subject, repository, ref, workflow, environment, and token-time
+  claims; GitHub reusable workflows also validate `job_workflow_ref`. Verify
+  webhook signatures, replay protection, and artifact identity; never accept a
+  mutable tag as the deployable result.
 - Export deterministic YAML/Kustomize layouts and open a pull request with the
   plan, policy, cost estimate, and generated artifacts.
 - Observe the Argo CD/Flux reconciliation back to the initiating release.
@@ -397,9 +408,16 @@ onboarding service only after the following minimum architecture exists:
   heartbeat, renew, recover abandoned work, and finish idempotently.
 - Workspace quotas, bounded concurrency, fair scheduling, cancellation,
   retry/backoff, dead-letter handling, deduplication, and queue/run SLO metrics.
+- Define an atomic job state machine whose terminal states are immutable.
+  Cancellation wins over late worker failure/completion, revokes the lease, and
+  remains `cancelled` across worker or API restart. Test cancel-then-fail,
+  cancel-after-restart, and duplicate completion.
 - Ephemeral rootless BuildKit workers with per-build filesystem, network,
   compute, disk, credential, and cache isolation; no Docker socket in Core.
-- Commit-SHA-pinned input, checkout-confined paths, secret references rather
+- Persist normalized repository identity, requested ref, and resolved commit SHA
+  in the immutable job before execution. Require that identity to match build
+  evidence before creating an Artifact or application revision.
+- Use commit-SHA-pinned input, checkout-confined paths, secret references rather
   than build arguments, controlled egress, log redaction/retention, SBOM,
   provenance, signing, scanning, and immutable digest output.
 - Build completion creates an artifact event and proposed application revision;
@@ -467,9 +485,13 @@ blueprints, and enterprise controls support production pilots.
 - Add scoped MCP tools for import, plan, validate, approval request, approved
   apply, rollout, logs, diagnostics, and cost.
 - Before MCP exposes approved apply, implement protected-resource metadata and
-  authorization-server discovery, OAuth resource indicators, audience
-  validation, least-privilege scopes, secure token storage/rotation, and
-  confused-deputy tests.
+  authorization-server discovery, strict metadata and RFC 9207 authorization
+  response issuer validation, OAuth resource indicators, audience validation,
+  and authorization-server-bound credential isolation. Use Client ID Metadata
+  Documents for public clients and pre-registration for managed first-party
+  clients; do not depend on dynamic client registration. Add cumulative-scope
+  step-up for `insufficient_scope`, least-privilege scopes, secure token
+  storage/rotation, and confused-deputy tests.
 - Red-team prompt injection from logs/manifests, cross-workspace retrieval,
   token leakage, confused-deputy actions, and destructive tool requests.
 - Add Loki or an OpenTelemetry-compatible log adapter for cross-pod search and
@@ -542,10 +564,11 @@ evidence for what it claims.
 - CI artifact handoff is digest-bound and traceable from provider run through
   Plan, Git commit/apply operation, reconciliation, and canvas state.
 - Approved MCP apply passes protected-resource discovery, resource-indicator,
-  audience, scope, token-handling, and confused-deputy tests.
-- Release gates follow `RELEASE_PROCESS.md`. Any accepted critical/high security
-  exception is current, explicitly approved, time-bounded, owned, supported by
-  evidence, and guarded by documented compensating controls.
+  issuer, audience, credential-isolation, registration, cumulative scope
+  step-up, token-handling, and confused-deputy tests.
+- Release gates follow `RELEASE_PROCESS.md`. Any accepted critical/high-severity
+  security exception is current, explicitly approved, time-bounded, owned,
+  supported by evidence, and guarded by documented compensating controls.
 - Every status and marketing claim links to an observable product path and a
   release test.
 

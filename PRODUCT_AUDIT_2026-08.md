@@ -302,10 +302,13 @@ visual details.
   operations; Monokle keeps visual/form editing tied to generated YAML and Git:
   <https://headlamp.dev/docs/latest/learn/mcp-support/>
   <https://docs.monokle.io/>
-- The current MCP authorization specification requires OAuth 2.1 discovery,
-  resource/audience binding, least-privilege scopes, and secure token handling.
-  A static API key alone is not sufficient for the hosted MCP path:
-  <https://modelcontextprotocol.io/specification/2025-11-25/basic/authorization>
+- The July 2026 MCP authorization specification requires protected-resource and
+  authorization-server discovery, resource/audience binding, authorization
+  response issuer validation, authorization-server credential isolation,
+  defined client registration, least-privilege cumulative scope step-up, and
+  secure token handling. A static API key alone is not sufficient for the
+  hosted MCP path:
+  <https://modelcontextprotocol.io/specification/2026-07-28/basic/authorization>
 
 ## Conclusion
 
