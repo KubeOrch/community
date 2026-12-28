@@ -1,13 +1,12 @@
-# PBWoC 2026 Project Ideas (Proposal)
+# PBWoC 2026 Project Ideas
 
-These are the Option A and Option B projects KubeOrch has proposed for
-[Point Blank Winter of Code 2026](README.md). They apply only if KubeOrch is
-selected (announced by PBWoC on 14 December).
+These are KubeOrch's Option A and Option B projects for
+[Point Blank Winter of Code 2026](README.md).
 
 Each idea describes the problem, what "done" looks like, where the relevant code lives,
-warm-up tasks for the December contribution window, and the open questions to settle at
+warm-up tasks for the contribution window (14 Dec to 14 Jan), and the open questions to settle at
 kickoff. **How to get there is up to you.** Breaking the work into small, mergeable PRs
-and planning it across the four and a half week coding period (9 Jan to 10 Feb) is part of
+and planning it across the four and a half week coding period (23 Jan to 24 Feb) is part of
 the project, and your plan is agreed with your mentor in the kickoff call. A smaller scope
 finished well is better than a large one left half done.
 
@@ -53,7 +52,7 @@ support, or access-scope support for Gateway API kinds, so users can't design mo
 - Canvas node registry and connection rules: `ui/components/workflow/WorkflowCanvas.tsx`,
   `ui/lib/workflow-graph.ts`, node settings in `ui/components/workflow/settings/`
 
-**December warm-ups**
+**Warm-ups**
 - Add render tests for the Ingress template (there are no template render tests yet).
 - Add a unit test for path editing in the Ingress settings panel (`IngressSettings.tsx`).
 - Docs: document which Ingress fields the canvas supports and which are template-only (annotations, labels).
@@ -104,7 +103,7 @@ executor and no longer runs.
 - Image reference parsing already used by imports: `core/services/workspace_import_analyzer.go`
 - UI: `ui/components/workspace/ApplicationInsightsPanel.tsx`, `ui/components/workspace/ApplicationCostCanvas.tsx`
 
-**December warm-ups**
+**Warm-ups**
 - Extract the canvas connection rules from `WorkflowCanvas.tsx` into a typed table in
   `ui/lib/workflow-graph.ts`, with tests in `ui/lib/workflow-graph.test.ts`.
 - Add tests for the existing Insights findings in `core/services/readonly_context_service_test.go`
@@ -155,7 +154,7 @@ the KubeOrch canvas have to switch to another tool to see whether it's healthy.
 - UI: `ui/components/integrations/IntegrationConnectionsPanel.tsx` and `ui/lib/integration-connections.ts`
   (both OpenCost-only today), `ui/components/workspace/ApplicationCostCanvas.tsx`
 
-**December warm-ups**
+**Warm-ups**
 - Add recorded Prometheus API JSON fixtures and a parser for `/api/v1/status/buildinfo` (pure Go, no network).
 - Refactor `IntegrationConnectionsPanel` so provider-specific fields come from a small provider registry (no behavior change).
 - Docs: explain the difference between "KubeOrch exposes `/metrics`" and "KubeOrch queries Prometheus".
@@ -199,7 +198,7 @@ Ingresses but says nothing about whether their certificates are healthy.
 - Docs: `core/docs/direct-cluster-ownership.md`, `docs/src/content/docs/guides/direct-inventory.md`
 - UI: `ui/components/workspace/ApplicationCostCanvas.tsx`
 
-**December warm-ups**
+**Warm-ups**
 - Convert the direct reader's projection tests into a table-driven suite (`core/services/direct_cluster_transport_test.go`).
 - Recorded `Certificate` fixtures (ready, not ready, expiring) and Go types, with no wiring.
 - Docs: add a YAML example of the read-only Role a KubeOrch direct connection needs.

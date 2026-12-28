@@ -1,17 +1,29 @@
-# KubeOrch Proposal for Point Blank Winter of Code 2026
+# KubeOrch at Point Blank Winter of Code 2026
 
-> **Status: proposal.** KubeOrch has registered as a project for
-> [Point Blank Winter of Code 2026](https://pointblank.club/woc) (PBWoC). Participating
-> projects are reviewed and announced by PBWoC on **14 December**. This folder documents
-> what we've proposed; it only applies if KubeOrch is selected.
+> **Status: participating.** KubeOrch is one of the
+> [selected projects](https://www.pointblank.club/woc/projects) for
+> [Point Blank Winter of Code 2026](https://pointblank.club/woc) (PBWoC). The contribution
+> window is open until **14 January**.
 
 PBWoC runs the program end to end: contributor registration, applications, and the official
 timeline all live on [pointblank.club/woc](https://pointblank.club/woc). This folder only
 describes KubeOrch's side: the project ideas and how we'd like contributors to work with us.
 
-- **[Project ideas](ideas.md)**: the proposed Option A and B projects in detail
+- **[Project ideas](ideas.md)**: the Option A and B projects in detail
 - **[Contributing guide](https://github.com/KubeOrch/.github/blob/main/CONTRIBUTING.md)**: setup, claiming issues, PR process
 - **[AI usage policy](https://github.com/KubeOrch/.github/blob/main/AI_POLICY.md)**: applies to every contribution
+
+## Key dates
+
+| Dates | What happens |
+|---|---|
+| 14 Dec to 14 Jan | Contribution window |
+| 15 to 21 Jan | Maintainers choose their contributors |
+| 23 Jan | Selected contributors are announced |
+| 23 Jan to 24 Feb | Coding period |
+| 8 to 14 Mar | Maintainers nominate their best contributors |
+
+If these ever differ from [pointblank.club/woc](https://pointblank.club/woc), go by the PBWoC site.
 
 ## What is KubeOrch?
 
@@ -28,7 +40,7 @@ live state, cost, and health of the application in the same place.
 | [cli](https://github.com/KubeOrch/cli) | Go, Cobra |
 | [docs](https://github.com/KubeOrch/docs) | Astro, Starlight |
 
-All proposed work is on the open-source **Community edition**. Nothing built
+All PBWoC work is on the open-source **Community edition**. Nothing built
 during the program goes into a paid product tier.
 
 ## Three ways to contribute
