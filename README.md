@@ -42,4 +42,4 @@ If you've had enough of code and want to speak to people, then you have plenty o
 - [Proposals](proposals/) - Architecture decisions and RFCs
 
 ### Mentorship Programs
-- [Point Blank Winter of Code 2026 (proposal)](pbwoc/2026/) - Proposed project ideas and contribution options
+- [Point Blank Winter of Code 2026](pbwoc/2026/) - Project ideas and contribution options
